@@ -19,6 +19,7 @@ It can't publish, delete or change anything that's live. Publishing always stays
 | Statistics | Show consent stats per domain, counted the same way as the Gravito dashboard, with warnings when the numbers look unusual | "Show consent stats for the last 30 days" |
 | New banners | Draft a banner from an existing config, with a preview link | "Make a Finnish version of config 1234 with our green colours" |
 | Health check | Audit up to 5 domains you choose: stats, the live site, the config it loads and the cookie report, in one ranked list. Run it any time, or schedule it weekly in your own assistant | "Run a Gravito audit on my busiest domains" |
+| Partners | If you look after several Gravito customers, work on one customer at a time and switch between them by name | "List my Gravito customers", then "Show consent stats for Acme for last month" |
 
 ***
 
@@ -27,7 +28,7 @@ It can't publish, delete or change anything that's live. Publishing always stays
 * Publish, restore or delete a configuration
 * Change anything on a live website
 * Read individual visitors' consent records
-* Reach another customer's account
+* Reach a customer account your login doesn't already have in the Gravito portal
 * Give legal advice or decide whether a setup is compliant
 
 The connector reports how your setup is configured. It doesn't judge whether a setting is right, because that can depend on your own decisions. Different Google Consent Mode mappings can be valid, for example. Your assistant writes its own answers, so check anything important, and contact us if you're unsure:
@@ -45,7 +46,9 @@ You need:
 * Your website's domains added in the Gravito portal. Site checks, cookie reports and statistics work only on your registered domains and their subdomains.
 * An AI assistant that supports remote MCP servers with OAuth sign-in.
 
-Each login gives access to one Gravito customer account. Partner accounts with several customers aren't supported yet.
+A login with one Gravito customer account works on that account, and you don't need to name it.
+
+**Partner logins.** If your login looks after several customers, the sign-in page lists them after the PIN, before you connect. Your assistant then works on one customer at a time: name the customer, by its name or one of its domains, and every answer starts with the customer it's about, for example "Customer: Acme." It can use only the customers and domains your login has in the Gravito portal. If a customer is removed from your login, the connector stops reaching it within an hour.
 
 ***
 
@@ -62,6 +65,9 @@ Use the address `https://mcp.gravito.fi/mcp`. The sign-in page shows which app i
     ![Gravito sign-in page for Claude](../img/mcpconnector/claude-signin.png)
 
 4. Enter the PIN we email you and select **Connect**.
+5. If your login looks after several customers, Gravito shows the customers the connection will reach. Select **Connect**.
+
+    ![Gravito's partner sign-in page](../img/mcpconnector/partner-signin.png)
 
 On Team and Enterprise plans, an organisation Owner may need to add the connector first.
 
@@ -87,6 +93,10 @@ Then run `/mcp` in Claude Code and sign in.
 4. Enter the PIN we email you and select **Connect**.
 
     ![Entering the PIN](../img/mcpconnector/chatgpt-pin.png)
+
+5. If your login looks after several customers, Gravito shows the customers the connection will reach. Select **Connect**.
+
+    ![Gravito's partner sign-in page](../img/mcpconnector/partner-signin.png)
 
 ### Other assistants
 
@@ -116,6 +126,7 @@ The URL stays the same when you publish changes. For the full setup, see the [We
 
 | Tool | What it does | Access |
 | --- | --- | --- |
+| `list_customers` | Lists the customers your login can use, with their domains for partner logins | Read |
 | `list_cmp_configs` | Lists your configurations and their kind | Read |
 | `get_cmp_config` | Summarises one configuration: consent categories or TCF purposes, Google Consent Mode, texts and colours | Read |
 | `list_templates` | Lists the portal's templates | Read |
@@ -132,6 +143,8 @@ The URL stays the same when you publish changes. For the full setup, see the [We
 | `update_cmp_draft` | Changes a draft | Draft |
 | `save_draft_to_gravito` | Saves a draft to your account, unpublished | Draft |
 
+Partner logins name a customer in each request. Your assistant does this for you when you say which customer you mean.
+
 Tools that change a draft or save one to your account are marked for confirmation, so assistants that support this ask you first. Claude does.
 
 ***
@@ -139,12 +152,12 @@ Tools that change a draft or save one to your account are marked for confirmatio
 ## Security and data
 
 * **Sign-in:** OAuth with your Gravito email and a PIN. You never give your assistant a password or API key.
-* **Access:** your assistant only sees the Gravito account you signed in with. You can disconnect it at any time.
+* **Access:** your assistant only sees the Gravito customer accounts your login has in the portal: one for most logins, several for partners. Partners work on one customer per request, and the list is checked again at least every hour. You can disconnect at any time.
 * **Permissions:** the connector has two permissions, `cmp:read` and `cmp:draft`. Most assistants ask for both. An app that asks only for `cmp:read` can read but can't create or save drafts.
 * **Statistics:** consent statistics are totals per domain, not individual visitors.
 * **Drafts:** a draft stays with the connector for 30 days after its last change, unless you save it to Gravito.
 * **Preview links:** anyone who has a preview link can open it until the draft expires, so share it with care. Previews aren't indexed by search engines, and clicks on them aren't counted in your statistics.
-* **Logs:** Gravito keeps a 90-day log of which tools are used: your email address, the app you connected, the time and whether it worked. It doesn't include what the tools returned, and we don't store your conversations.
+* **Logs:** Gravito keeps a 90-day log of which tools are used: your email address, the app you connected, the customer it worked on, the time and whether it worked. It doesn't include what the tools returned, and we don't store your conversations.
 
 When you connect, what the tools return goes to your assistant, and its provider's terms cover your use of it. Read our [privacy notice](https://www.gravito.net/privacy-notice/) for how Gravito handles data.
 
@@ -156,7 +169,9 @@ When you connect, what the tools return goes to your assistant, and its provider
 | --- | --- |
 | "Too many PIN requests" | Wait 15 minutes and try again. |
 | No PIN email | Check your spam folder, and that you used your Gravito account email. |
-| "Partner accounts not supported yet" | Your login is linked to several customers, which isn't supported yet. Contact support. |
+| "This login reaches N customers, so name one" | You're signed in with a partner login. Say which customer you mean, by name or one of its domains, or ask your assistant to list your customers. |
+| "Isn't a customer this login can use" | That customer isn't on your login. Check the name with "List my Gravito customers", or ask the customer to give your login access in the portal. |
+| "More than one customer is called …" | Two of your customers share a name. Name the one you mean by one of its domains instead. |
 | "Isn't registered in your Gravito account" | Add the domain in the Gravito portal, then try again. |
 | "Doesn't include draft access" | The app connected with read access only. Reconnect it and allow draft access (`cmp:draft`). |
 | A new feature doesn't appear | Refresh or reconnect the connector in your assistant's settings, then start a new chat. |
