@@ -133,9 +133,9 @@
 <p>This document provides implementation guidance for integrating Gravito CMP in mobile applications through a WebView. Native iOS, React Native, Flutter, and native Android reference implementations are included.</p>
 <h2 id="cmp-webview-overview">CMP WebView Overview</h2>
 <p>The mobile app loads a hosted Gravito CMP HTML page inside a WebView. The CMP page must be configured for WebView mode and loaded with both <code>platform</code> and <code>region</code> query parameters.</p>
-<pre><code class="language-text">https://{yourhostedwebveiewhtmlpath}?platform={platform}&amp;region={region}
+<pre><code class="language-text">https://{yourhostedwebviewhtmlpath}?platform={platform}&amp;region={region}
 </code></pre>
-<p>Replace <code>{yourhostedwebveiewhtmlpath}</code> with the complete hosted CMP HTML path, <code>{platform}</code> with the platform bridge value (<code>ios</code>, <code>reactnative</code>, <code>flutter</code>, or <code>android</code>), and <code>{region}</code> with the region required by the application. Both query parameters are required.</p>
+<p>Replace <code>{yourhostedwebviewhtmlpath}</code> with the complete hosted CMP HTML path, <code>{platform}</code> with the platform bridge value (<code>ios</code>, <code>reactnative</code>, <code>flutter</code>, or <code>android</code>), and <code>{region}</code> with the region required by the application. Both query parameters are required.</p>
 <p>Required CMP configuration depends on the underlying framework.</p>
 <p>For <code>GPP + TCF</code>:</p>
 <pre><code class="language-js">gravito.config.cmp.tcf.core.isWebView = true;
@@ -148,8 +148,8 @@
 </code></pre>
 <p>For <code>GPP + US Privacy</code>, whether the banner is required is controlled by the active GPP section configuration for the selected <code>region</code>. The CMP returns the <code>bannerRequired</code> flag with the <code>save</code> event. If a state or region does not require the UI, the CMP can skip showing the banner and still send a <code>save</code> event with the default <code>gppstring</code>; the app must store that <code>gppstring</code> and can then close or hide the WebView.</p>
 <p>The CMP sends <code>cmpType</code> with each native event. The app must use <code>cmpType</code> to choose which stored values to send back and which fields to persist on save.</p>
-<p>The fields exchanged with the app depend on the underlying CMP framework. For <code>GPP + TCF</code>, the app must persist and return the TCF fields plus <code>gppstring</code> and <code>googleConsents</code>. For <code>GPP + US Privacy</code>, the app must persist and return <code>gppstring</code> and any <code>googleConsents</code> sent by the CMP. For Standard CMP, the app must persist and return <code>gcstring</code> and any <code>googleConsents</code> sent by the CMP.</p>
-<p>This integration does not embed a native CMP SDK. Gravito runs as a web CMP inside <code>WKWebView</code>. When consent is saved, the web CMP sends its pre-parsed IAB data through the native bridge, and the host app performs the native persistence normally associated with an in-app CMP integration:</p>
+<p>The fields exchanged with the app depend on the underlying CMP framework. For <code>GPP + TCF</code>, the app must persist and return the TCF fields plus <code>gppstring</code>. For <code>GPP + US Privacy</code>, the app must persist and return <code>gppstring</code>. For Standard CMP, the app must persist and return <code>gcstring</code>. Persist <code>googleConsents</code> when it is present in a <code>save</code> payload. Returning <code>googleConsents</code> in <code>cookieData</code> is optional and is not implemented consistently by all supplied samples.</p>
+<p>This integration does not embed a native CMP SDK. Gravito runs as a web CMP inside the platform WebView (<code>WKWebView</code> on native iOS and Android <code>WebView</code> on native Android). When consent is saved, the web CMP sends its pre-parsed IAB data through the native bridge, and the host app performs the native persistence normally associated with an in-app CMP integration:</p>
 <pre><code class="language-text">Gravito web CMP
     -&gt; save bridge event
     -&gt; native platform payload parser
@@ -167,9 +167,9 @@
 
 2. Framework data contract
    - Route by cmpType on every event.
-   - cmpType=tcf: send and store TCF fields plus gppstring and googleConsents.
-   - cmpType=usprivacy: send and store gppstring plus googleConsents when present.
-   - cmpType=standard: send and store gcstring plus googleConsents when present.
+   - cmpType=tcf: send and store TCF fields plus gppstring; store googleConsents when present.
+   - cmpType=usprivacy: send and store gppstring; store googleConsents when present.
+   - cmpType=standard: send and store gcstring; store googleConsents when present.
 
 3. Platform implementation
    - Native iOS: reference implementation included.
@@ -268,8 +268,8 @@
 </tr>
 <tr>
 <td>Native Android</td>
-<td><code>type</code></td>
-<td><code>{ "type": "CMP-loaded" }</code></td>
+<td>JavaScript interface method</td>
+<td><code>getValueFromStorage(cmpType)</code></td>
 </tr>
 </tbody>
 </table>
@@ -277,7 +277,8 @@
 <pre><code class="language-js">window.webkit.messageHandlers.jsHandler.postMessage(message);
 </code></pre>
 <p>The native iOS app must register a <code>WKScriptMessageHandler</code> named <code>jsHandler</code>.</p>
-<p>Each CMP-to-app event includes:</p>
+<p>React Native and Flutter receive a <code>CMP-loaded</code> event. Native iOS receives <code>event: "start"</code>. The native Android sample instead exposes stored data synchronously through <code>getValueFromStorage(cmpType)</code> and receives <code>save</code>, <code>load</code>, and <code>close</code> through <code>getValueFromWebView(value)</code>.</p>
+<p>CMP-to-app events include:</p>
 <table>
 <thead>
 <tr>
@@ -300,7 +301,7 @@
 </tr>
 <tr>
 <td><code>inAppTCData</code></td>
-<td>Sent with TCF <code>save</code> events. Pre-parsed TCF data used to populate the standard <code>IABTCF_*</code> keys. Lowercase <code>inAppTCData</code> is the canonical field name emitted by Gravito.</td>
+<td>Sent with TCF <code>save</code> events. Pre-parsed TCF data used to populate the standard <code>IABTCF_*</code> keys. Lowercase <code>inAppTCData</code> is the canonical field name emitted by Gravito; the native samples also accept legacy casing variants.</td>
 </tr>
 <tr>
 <td><code>gppData</code></td>
@@ -450,8 +451,7 @@
   &quot;tcstring&quot;: &quot;TCF_STRING&quot;,
   &quot;nontcfdata&quot;: [],
   &quot;acstring&quot;: &quot;GOOGLE_AC_STRING&quot;,
-  &quot;gppstring&quot;: &quot;GPP_STRING&quot;,
-  &quot;googleConsents&quot;: {}
+  &quot;gppstring&quot;: &quot;GPP_STRING&quot;
 }
 </code></pre>
 <p>The app persists these fields from the <code>save</code> message:</p>
@@ -558,7 +558,7 @@
 <pre><code class="language-json">{
   &quot;type&quot;: &quot;cookieData&quot;,
   &quot;cmpType&quot;: &quot;standard&quot;,
-  &quot;gcString&quot;: &quot;GC_STRING&quot;
+  &quot;gcstring&quot;: &quot;GC_STRING&quot;
 }
 </code></pre>
 <p>The app persists this field from the <code>save</code> message:</p>
@@ -583,7 +583,7 @@
 </tr>
 </tbody>
 </table>
-<p>The current iOS sample sends <code>gcString</code> in <code>cookieData</code> for Standard CMP and stores <code>gcstring</code> from the <code>save</code> event.</p>
+<p>The current iOS sample sends <code>gcstring</code> in <code>cookieData</code> for Standard CMP and stores <code>gcstring</code> from the <code>save</code> event.</p>
 <p>The native iOS reference implementation branches by <code>cmpType</code> and includes payload handling for <code>tcf</code>, <code>usprivacy</code>, and <code>standard</code>.</p>
 <h2 id="native-ios-implementation">Native iOS Implementation</h2>
 <h3 id="1-add-webkit">1. Add WebKit</h3>
@@ -724,7 +724,7 @@ class ViewController: UIViewController, WKScriptMessageHandler {
     }
 
     func loadTheUrl() {
-        let urlString = &quot;https://{yourhostedwebveiewhtmlpath}?platform=ios&amp;region={region}&quot;
+        let urlString = &quot;https://{yourhostedwebviewhtmlpath}?platform=ios&amp;region={region}&quot;
         if let url = URL(string: urlString) {
             let request = URLRequest(url: url)
             webView.load(request)
@@ -990,15 +990,13 @@ class ViewController: UIViewController, WKScriptMessageHandler {
                 let nontcfdata = UserDefaults.standard.object(forKey: &quot;nontcfdata&quot;) ?? []
                 let acString = UserDefaults.standard.string(forKey: &quot;acstring&quot;) ?? &quot;&quot;
                 let gppString = UserDefaults.standard.string(forKey: &quot;gppstring&quot;) ?? &quot;&quot;
-                let googleConsents = UserDefaults.standard.object(forKey: &quot;googleConsents&quot;) ?? [:]
                 payload = [
                     &quot;type&quot;: &quot;cookieData&quot;,
                     &quot;cmpType&quot;: cmpType,
                     &quot;tcstring&quot;: tcString,
                     &quot;nontcfdata&quot;: nontcfdata,
                     &quot;acstring&quot;: acString,
-                    &quot;gppstring&quot;: gppString,
-                    &quot;googleConsents&quot;: googleConsents
+                    &quot;gppstring&quot;: gppString
                 ]
             case &quot;usprivacy&quot;:
                 let gppString = UserDefaults.standard.string(forKey: &quot;gppstring&quot;) ?? &quot;&quot;
@@ -1012,7 +1010,7 @@ class ViewController: UIViewController, WKScriptMessageHandler {
                 payload = [
                     &quot;type&quot;: &quot;cookieData&quot;,
                     &quot;cmpType&quot;: cmpType,
-                    &quot;gcString&quot;: gcString
+                    &quot;gcstring&quot;: gcString
                 ]
             default:
                 payload = [
@@ -1045,9 +1043,11 @@ class ViewController: UIViewController, WKScriptMessageHandler {
                 saveGPPData(gppData)
             }
 
-            // Lowercase inAppTCData is the canonical field emitted by Gravito.
+            // Lowercase inAppTCData is canonical; accept legacy casing variants.
             if cmpType == &quot;tcf&quot;,
-               let inAppTCData = json[&quot;inAppTCData&quot;] as? [String: Any] {
+               let inAppTCData = (json[&quot;inAppTCData&quot;]
+                    ?? json[&quot;InAppTcData&quot;]
+                    ?? json[&quot;inAppTcData&quot;]) as? [String: Any] {
                 saveInAppTCData(inAppTCData)
             }
 
@@ -1110,14 +1110,14 @@ class ViewController: UIViewController, WKScriptMessageHandler {
 </code></pre>
 <h3 id="4-configure-the-cmp-url">4. Configure The CMP URL</h3>
 <p>Use the hosted WebView URL pattern in production:</p>
-<pre><code class="language-text">https://{yourhostedwebveiewhtmlpath}?platform=ios&amp;region={region}
+<pre><code class="language-text">https://{yourhostedwebviewhtmlpath}?platform=ios&amp;region={region}
 </code></pre>
 <p>During development, the host portion may point to a local server that is reachable from the simulator or device. Keep both <code>platform=ios</code> and the required <code>region</code> value, and configure platform transport security if the development server uses HTTP.</p>
 <h2 id="ios-developer-checklist">iOS Developer Checklist</h2>
 <ul>
 <li>Host the CMP HTML page and confirm it is reachable from the app.</li>
 <li>Enable WebView mode on the CMP framework in context: <code>gravito.config.cmp.tcf.core.isWebView = true</code> for <code>GPP + TCF</code>, or <code>gravito.config.cmp.usprivacy.core.isWebView = true</code> for <code>GPP + US Privacy</code>.</li>
-<li>Load <code>https://{yourhostedwebveiewhtmlpath}?platform=ios&amp;region={region}</code>.</li>
+<li>Load <code>https://{yourhostedwebviewhtmlpath}?platform=ios&amp;region={region}</code>.</li>
 <li>Register the <code>WKScriptMessageHandler</code> bridge as <code>jsHandler</code>.</li>
 <li>Choose the framework data contract from <code>cmpType</code>: <code>tcf</code>, <code>usprivacy</code>, or <code>standard</code>.</li>
 <li>On <code>start</code>, send a <code>cookieData</code> message back to the CMP using the fields required by <code>cmpType</code>.</li>
@@ -1135,7 +1135,7 @@ class ViewController: UIViewController, WKScriptMessageHandler {
 <pre><code class="language-bash">npm install react-native-webview @react-native-async-storage/async-storage
 </code></pre>
 <p>Platform query value:</p>
-<pre><code class="language-text">https://{yourhostedwebveiewhtmlpath}?platform=reactnative&amp;region={region}
+<pre><code class="language-text">https://{yourhostedwebviewhtmlpath}?platform=reactnative&amp;region={region}
 </code></pre>
 <p>Native bridge:</p>
 <pre><code class="language-text">window.ReactNativeWebView.postMessage(...)
@@ -1143,7 +1143,7 @@ class ViewController: UIViewController, WKScriptMessageHandler {
 <p>The React Native event names are <code>CMP-loaded</code>, <code>save</code>, <code>load</code>, and <code>close</code>. <code>CMP-loaded</code> is the React Native equivalent of the native iOS <code>start</code> event.</p>
 <p>The supplied sample also recognizes <code>cmpType: "global"</code> for a Google-consent-only payload. Treat this as an optional deployment-specific extension; the core framework values documented by this guide remain <code>tcf</code>, <code>usprivacy</code>, and <code>standard</code>.</p>
 <h4 id="react-native-reference-implementation">React Native Reference Implementation</h4>
-<p>The following component reflects the sample application flow. Replace the development URL and region before production use.</p>
+<p>The following component is a hardened version of the sample application flow. It adds defensive parsing, waits for the initial storage read, updates in-memory state after saving, and creates a framework-specific <code>cookieData</code> payload. Replace the development URL and region before production use.</p>
 <pre><code class="language-jsx">import { useEffect, useRef, useState } from 'react';
 import { Alert } from 'react-native';
 import { WebView } from 'react-native-webview';
@@ -1261,7 +1261,7 @@ export default function WebviewScreen({ navigation }) {
         return {
           type: 'cookieData',
           cmpType,
-          gcString: cmpData?.gcstring ?? '',
+          gcstring: cmpData?.gcstring ?? '',
         };
       case 'global':
         return {
@@ -1339,7 +1339,7 @@ export default function WebviewScreen({ navigation }) {
       ref={webViewRef}
       source={{
         // Replace the placeholders with the hosted CMP HTML path and region.
-        uri: 'https://{yourhostedwebveiewhtmlpath}?platform=reactnative&amp;region={region}',
+        uri: 'https://{yourhostedwebviewhtmlpath}?platform=reactnative&amp;region={region}',
       }}
       startInLoadingState
       scalesPageToFit
@@ -1351,14 +1351,14 @@ export default function WebviewScreen({ navigation }) {
   );
 }
 </code></pre>
-<p>The sample stores the complete last <code>save</code> payload under <code>cmpdata</code>, then derives a framework-specific <code>cookieData</code> response from it. This keeps the demo simple while ensuring that only fields relevant to the active <code>cmpType</code> are returned to the CMP. Production applications may store individual fields separately, but must preserve the framework contracts defined earlier in this guide.</p>
+<p>The repository sample stores the complete last <code>save</code> payload under <code>cmpdata</code> and returns that stored payload with <code>type</code> changed to <code>cookieData</code>. The hardened reference implementation above instead derives a framework-specific response so that only fields relevant to the active <code>cmpType</code> are returned. Production applications may store individual fields separately, but must preserve the framework contracts defined earlier in this guide.</p>
 <p>The initial <code>AsyncStorage</code> read is asynchronous. Do not answer <code>CMP-loaded</code> before that read finishes, or a returning user can briefly be treated as a first-time user. The reference component avoids this race by mounting the WebView only after storage loads. An application that mounts it earlier must retain an early <code>CMP-loaded</code> event and send <code>cookieData</code> as soon as loading completes; simply ignoring the event assumes that the CMP will retry.</p>
 <h4 id="native-iab-storage-requirement">Native IAB Storage Requirement</h4>
 <p><code>AsyncStorage</code> is application storage; native advertising SDKs do not read IAB consent keys from it. If the React Native app integrates SDKs that expect <code>IABTCF_*</code> or <code>IABGPP_*</code> values, add a native module (or another supported native persistence layer) that converts and writes <code>inAppTCData</code> and <code>gppData</code> to iOS <code>UserDefaults</code> and Android default <code>SharedPreferences</code>, using the mappings and conversions in the IAB Native Storage Payloads section. Replace the previous IAB snapshot when saving so removed consent values do not remain stale.</p>
 <h4 id="react-native-developer-checklist">React Native Developer Checklist</h4>
 <ul>
 <li>Install and link <code>react-native-webview</code> and <code>@react-native-async-storage/async-storage</code> as required by the React Native version.</li>
-<li>Load <code>https://{yourhostedwebveiewhtmlpath}?platform=reactnative&amp;region={region}</code>.</li>
+<li>Load <code>https://{yourhostedwebviewhtmlpath}?platform=reactnative&amp;region={region}</code>.</li>
 <li>Parse <code>event.nativeEvent.data</code> defensively in <code>onMessage</code>.</li>
 <li>On <code>CMP-loaded</code>, send <code>cookieData</code> selected by the message's <code>cmpType</code> after stored data has loaded.</li>
 <li>On <code>save</code>, persist the framework payload and handle <code>bannerRequired: false</code> by closing or hiding the WebView after persistence.</li>
@@ -1375,7 +1375,7 @@ export default function WebviewScreen({ navigation }) {
 <pre><code class="language-bash">flutter pub add webview_flutter webview_flutter_wkwebview shared_preferences
 </code></pre>
 <p>Platform query value:</p>
-<pre><code class="language-text">https://{yourhostedwebveiewhtmlpath}?platform=flutter&amp;region={region}
+<pre><code class="language-text">https://{yourhostedwebviewhtmlpath}?platform=flutter&amp;region={region}
 </code></pre>
 <p>JavaScript channel:</p>
 <pre><code class="language-text">FlutterAppWebView
@@ -1383,7 +1383,7 @@ export default function WebviewScreen({ navigation }) {
 <p>The Flutter event names are <code>CMP-loaded</code>, <code>save</code>, <code>load</code>, and <code>close</code>. <code>CMP-loaded</code> is the Flutter equivalent of the native iOS <code>start</code> event.</p>
 <p>The supplied sample also recognizes <code>cmpType: "global"</code> for a deployment-specific Google-consent-only flow. The core framework values remain <code>tcf</code>, <code>usprivacy</code>, and <code>standard</code>.</p>
 <h4 id="flutter-reference-implementation">Flutter Reference Implementation</h4>
-<p>The following widget reflects the sample application flow. Replace the hosted CMP URL and region before production use.</p>
+<p>The following widget is a hardened version of the sample application flow. It adds defensive parsing, consistently uses lowercase <code>acstring</code>, persists fields needed for the documented round trip, and awaits persistence before handling <code>bannerRequired: false</code>. Replace the hosted CMP URL and region before production use.</p>
 <pre><code class="language-dart">import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -1446,7 +1446,7 @@ class _CmpWebViewState extends State&lt;CmpWebView&gt; {
       )
       ..loadRequest(
         Uri.parse(
-          'https://{yourhostedwebveiewhtmlpath}'
+          'https://{yourhostedwebviewhtmlpath}'
           '?platform=flutter&amp;region={region}',
         ),
       );
@@ -1490,7 +1490,7 @@ class _CmpWebViewState extends State&lt;CmpWebView&gt; {
         return {
           'type': 'cookieData',
           'cmpType': cmpType,
-          'gcString': storedData?['gcstring'] ?? '',
+          'gcstring': storedData?['gcstring'] ?? '',
         };
       case 'usprivacy':
         return {
@@ -1659,7 +1659,7 @@ class _CmpWebViewState extends State&lt;CmpWebView&gt; {
 <h4 id="flutter-developer-checklist">Flutter Developer Checklist</h4>
 <ul>
 <li>Add <code>webview_flutter</code>, <code>webview_flutter_wkwebview</code>, and <code>shared_preferences</code>.</li>
-<li>Load <code>https://{yourhostedwebveiewhtmlpath}?platform=flutter&amp;region={region}</code>.</li>
+<li>Load <code>https://{yourhostedwebviewhtmlpath}?platform=flutter&amp;region={region}</code>.</li>
 <li>Register the JavaScript channel with the exact name <code>FlutterAppWebView</code>.</li>
 <li>Parse channel messages defensively and route them by both <code>type</code> and <code>cmpType</code>.</li>
 <li>On <code>CMP-loaded</code>, read stored data and send the framework-specific <code>cookieData</code> payload.</li>
@@ -1672,22 +1672,39 @@ class _CmpWebViewState extends State&lt;CmpWebView&gt; {
 <h3 id="native-android">Native Android</h3>
 <p>Use <code>WebView</code> with JavaScript enabled and register the native bridge object with <code>addJavascriptInterface</code>.</p>
 <p>Platform query value:</p>
-<pre><code class="language-text">https://{yourhostedwebveiewhtmlpath}?platform=android&amp;region={region}
+<pre><code class="language-text">https://{yourhostedwebviewhtmlpath}?platform=android&amp;region={region}
 </code></pre>
 <p>JavaScript interface:</p>
-<pre><code class="language-text">AndroidAppWebView or AndroidInterface
+<pre><code class="language-text">AndroidInterface
 </code></pre>
 <p>The Android bridge receives CMP messages through the <code>getValueFromWebView(value: String)</code> JavaScript interface method. The CMP sends Android message names using the <code>type</code> key, for example <code>type: "save"</code>.</p>
 <h4 id="1-configure-the-webview">1. Configure The WebView</h4>
-<p>Register the bridge name expected by the hosted CMP page. The exact interface name must match the JavaScript bridge contract configured in the CMP HTML.</p>
-<pre><code class="language-kotlin">val webView: WebView = findViewById(R.id.webView)
+<p>Register the bridge name expected by the hosted CMP page. The supplied GPP sample and CMP bridge use the case-sensitive name <code>AndroidInterface</code>.</p>
+<pre><code class="language-kotlin">val webView = WebView(this)
+setContentView(webView)
+
 webView.settings.javaScriptEnabled = true
-webView.addJavascriptInterface(WebAppInterface(this), &quot;AndroidAppWebView&quot;)
-webView.loadUrl(&quot;https://{yourhostedwebveiewhtmlpath}?platform=android&amp;region={region}&quot;)
+webView.settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+webView.webViewClient = object : WebViewClient() {
+    override fun onReceivedError(
+        view: WebView?,
+        errorCode: Int,
+        description: String?,
+        failingUrl: String?
+    ) {
+        Toast.makeText(
+            this@WebViewActivity,
+            &quot;Failed to load URL: $description&quot;,
+            Toast.LENGTH_SHORT
+        ).show()
+    }
+}
+webView.webChromeClient = WebChromeClient()
+
+webView.addJavascriptInterface(WebAppInterface(this), &quot;AndroidInterface&quot;)
+webView.loadUrl(&quot;https://{yourhostedwebviewhtmlpath}?platform=android&amp;region={region}&quot;)
 </code></pre>
-<p>If the CMP page expects <code>AndroidInterface</code>, register the same implementation with that name instead:</p>
-<pre><code class="language-kotlin">webView.addJavascriptInterface(WebAppInterface(this), &quot;AndroidInterface&quot;)
-</code></pre>
+<p>The sample enables mixed content for its HTTP development URL. Prefer an HTTPS-only CMP page in production and enable mixed content only when it is required.</p>
 <h4 id="2-add-the-native-android-bridge">2. Add The Native Android Bridge</h4>
 <p>The implementation stores consent values in <code>SharedPreferences</code>, routes <code>save</code> payloads by <code>cmpType</code>, and returns stored consent values to the CMP for the requested framework.</p>
 <p>No native CMP SDK is embedded. Gravito’s web CMP sends <code>inAppTCData</code> and <code>gppData</code> in the <code>save</code> event, and <code>WebAppInterface</code> converts those objects into the standard Android IAB keys. The app uses two storage locations for different consumers:</p>
@@ -2142,8 +2159,8 @@ class WebAppInterface(private val context: Context) {
 <ul>
 <li>Host the CMP HTML page and confirm it is reachable from the app.</li>
 <li>Enable WebView mode on the CMP framework in context: <code>gravito.config.cmp.tcf.core.isWebView = true</code> for <code>GPP + TCF</code>, or <code>gravito.config.cmp.usprivacy.core.isWebView = true</code> for <code>GPP + US Privacy</code>.</li>
-<li>Load <code>https://{yourhostedwebveiewhtmlpath}?platform=android&amp;region={region}</code>.</li>
-<li>Register the JavaScript interface name expected by the CMP page, such as <code>AndroidAppWebView</code> or <code>AndroidInterface</code>.</li>
+<li>Load <code>https://{yourhostedwebviewhtmlpath}?platform=android&amp;region={region}</code>.</li>
+<li>Register the JavaScript interface with the exact name <code>AndroidInterface</code>.</li>
 <li>Choose the framework data contract from <code>cmpType</code>: <code>tcf</code>, <code>usprivacy</code>, or <code>standard</code>.</li>
 <li>On <code>save</code>, persist the payload fields required by <code>cmpType</code>.</li>
 <li>On TCF <code>save</code>, convert <code>inAppTCData</code> to <code>IABTCF_*</code> values in Android's default <code>SharedPreferences</code>.</li>
@@ -2161,7 +2178,7 @@ class WebAppInterface(private val context: Context) {
 <li>Native iOS sends <code>cookieData</code> back into the WebView with <code>type: "cookieData"</code>.</li>
 <li>React Native, Flutter, and native Android use <code>type</code> as the message name key in their bridge payloads.</li>
 <li>The CMP sends <code>cmpType</code> with each event so the app can route storage by framework.</li>
-<li>Gravito emits the canonical lowercase <code>inAppTCData</code> field on TCF save events and <code>gppData</code> on GPP-enabled save events.</li>
+<li>Gravito emits the canonical lowercase <code>inAppTCData</code> field on TCF save events and <code>gppData</code> on GPP-enabled save events. Native integrations may also accept the legacy <code>InAppTcData</code> and <code>inAppTcData</code> casing variants for compatibility.</li>
 <li>Native iOS stores the supplied pre-parsed values in standard <code>IABTCF_*</code> and <code>IABGPP_*</code> <code>UserDefaults</code> keys so third-party native SDKs can consume them without decoding the consent strings.</li>
 <li>Native Android stores the supplied pre-parsed values in standard <code>IABTCF_*</code> and <code>IABGPP_*</code> keys in default <code>SharedPreferences</code>; Gravito's WebView round-trip strings remain in the app-specific preference store.</li>
 <li>For <code>cmpType=tcf</code>, store and return <code>tcstring</code>, <code>nontcfdata</code>, <code>acstring</code>, <code>gppstring</code>, and <code>googleConsents</code> when present.</li>

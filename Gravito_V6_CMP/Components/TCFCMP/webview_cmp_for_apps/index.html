@@ -284,7 +284,6 @@ const CMPWebView = ({navigation}) =&gt; {
 
             case 'save':
               DefaultPreference.set('cmpdata', event.nativeEvent.data);
-              goBack();
               break;
 
             case 'load':
@@ -292,6 +291,7 @@ const CMPWebView = ({navigation}) =&gt; {
               break;
 
             case 'close':
+              goBack();
               break;
 
             default:
@@ -340,9 +340,9 @@ DefaultPreference.get('cmpdata').then(value =&gt; { ... });
 <p>You can find a sample Flutter app that integrates the Gravito CMP using WebView <a href="https://github.com/GravitoLtd/flutter-webview-sample">here</a></p>
 <h4 id="required-packages_1">Required Packages</h4>
 <pre><code class="language-yaml">dependencies:
-  webview_flutter: ^4.0.7
-  webview_flutter_wkwebview: ^3.10.0
-  shared_preferences: ^2.0.15
+  webview_flutter: ^4.2.1
+  webview_flutter_wkwebview: ^3.22.0
+  shared_preferences: ^2.1.1
 </code></pre>
 <h4 id="code-example_1">Code Example</h4>
 <pre><code class="language-dart">import 'dart:convert';
@@ -366,14 +366,16 @@ class _CMPWebViewState extends State&lt;CMPWebView&gt; {
   void initState() {
     super.initState();
 
-    final WebKitWebViewControllerCreationParams params =
-        WebKitWebViewControllerCreationParams(
-      allowsInlineMediaPlayback: true,
-      mediaTypesRequiringUserAction: const &lt;PlaybackMediaTypes&gt;{},
-    );
+    late final PlatformWebViewControllerCreationParams params;
+    if (WebViewPlatform.instance is WebKitWebViewPlatform) {
+      params = WebKitWebViewControllerCreationParams();
+    } else {
+      params = const PlatformWebViewControllerCreationParams();
+    }
 
-    controller = WebKitWebViewController.fromParams(params)
+    controller = WebViewController.fromPlatformCreationParams(params)
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setBackgroundColor(const Color(0x00000000))
       ..addJavaScriptChannel(
         'FlutterAppWebView',
         onMessageReceived: _onJavaScriptMessageReceived,
@@ -385,6 +387,10 @@ class _CMPWebViewState extends State&lt;CMPWebView&gt; {
       ))
       ..loadRequest(Uri.parse(
           'https://yourdomain.com/gravito-cmp.html?platform=flutter'));
+
+    if (controller.platform is WebKitWebViewController) {
+      (controller.platform as WebKitWebViewController).setInspectable(true);
+    }
   }
 
   Future&lt;void&gt; _onJavaScriptMessageReceived(JavaScriptMessage message) async {
@@ -400,6 +406,7 @@ class _CMPWebViewState extends State&lt;CMPWebView&gt; {
           &quot;tcstring&quot;: stored != null ? jsonDecode(stored)[&quot;tcstring&quot;] : null,
           &quot;nontcfdata&quot;:
               stored != null ? jsonDecode(stored)[&quot;nontcfdata&quot;] : null,
+          &quot;acstring&quot;: stored != null ? jsonDecode(stored)[&quot;acstring&quot;] : null,
         };
         controller.runJavaScript(
             'window.postMessage(${jsonEncode(cookieMsg)})');
@@ -409,11 +416,12 @@ class _CMPWebViewState extends State&lt;CMPWebView&gt; {
         await prefs.setString(&quot;cookieData&quot;, jsonEncode({
           &quot;tcstring&quot;: data[&quot;tcstring&quot;],
           &quot;nontcfdata&quot;: data[&quot;nontcfdata&quot;],
+          &quot;acstring&quot;: data[&quot;acstring&quot;],
         }));
         break;
 
       case 'close':
-        Navigator.of(context).pop();
+        debugPrint('WebView closed');
         break;
 
       default:
@@ -520,7 +528,7 @@ class ViewController: UIViewController, WKScriptMessageHandler {
                 ]
                 if let jsonData = try? JSONSerialization.data(withJSONObject: dict, options: []),
                    let jsonString = String(data: jsonData, encoding: .utf8) {
-                    let js = &quot;window.postMessage(\(jsonString), &quot;*&quot;);true;&quot;
+                    let js = &quot;window.postMessage(\(jsonString), \&quot;*\&quot;);true;&quot;
                     webView.evaluateJavaScript(js, completionHandler: nil)
                 }
 
@@ -558,17 +566,17 @@ let acstring = UserDefaults.standard.string(forKey: &quot;acstring&quot;)
 <h4 id="opening-preferences-ui-from-app_1">Opening Preferences UI from App</h4>
 <pre><code class="language-swift">webView.evaluateJavaScript(&quot;window.gravito.cmp.openPreferences();&quot;, completionHandler: nil)
 </code></pre>
-<h3 id="android-native-javakotlin">Android Native (Java/Kotlin)</h3>
+<h3 id="android-native-kotlin">Android Native (Kotlin)</h3>
 <h4 id="overview_1">Overview</h4>
 <p>The Android implementation of Gravito CMP uses a WebView that communicates with the native app through a <code>JavaScriptInterface</code>. The app handles consent data storage using <code>SharedPreferences</code>.</p>
 <h4 id="sample-app_3">Sample App</h4>
 <p>You can find a sample Android app that integrates the Gravito CMP using WebView <a href="https://github.com/GravitoLtd/GravitoWebViewSampleAndroidForV6">here</a></p>
 <blockquote>
-<p>⚠️ <strong>Important</strong>: You must register the JavaScript adapter with the exact name used in the CMP JavaScript. For Gravito CMP, the adapter name should be <code>"AndroidAppWebView"</code>.</p>
+<p>⚠️ <strong>Important</strong>: You must register the JavaScript adapter with the exact name used in the CMP JavaScript. For Gravito CMP, the adapter name should be <code>"AndroidInterface"</code>.</p>
 </blockquote>
 <h4 id="required-setup">Required Setup</h4>
 <ul>
-<li>Minimum Android SDK: 21+</li>
+<li>Minimum Android SDK: 24+</li>
 <li>Add Internet permissions in <code>AndroidManifest.xml</code>:</li>
 </ul>
 <pre><code class="language-xml">&lt;uses-permission android:name=&quot;android.permission.INTERNET&quot;/&gt;
@@ -580,132 +588,118 @@ let acstring = UserDefaults.standard.string(forKey: &quot;acstring&quot;)
 <li>Consent storage using <code>SharedPreferences</code></li>
 </ul>
 <hr />
-<h3 id="javascript-adapter-webappinterfacejava">JavaScript Adapter: <code>WebAppInterface.java</code></h3>
-<pre><code class="language-java">package com.example.gravito_android_webview_sample;
+<h3 id="javascript-adapter-webappinterfacekt">JavaScript Adapter: <code>WebAppInterface.kt</code></h3>
+<pre><code class="language-kotlin">package com.example.gravito_android_webview_sample
 
-import android.content.Context;
-import android.content.SharedPreferences;
-import android.util.Log;
-import android.webkit.JavascriptInterface;
-import android.widget.Toast;
-import org.json.JSONException;
-import org.json.JSONObject;
+import android.content.Context
+import android.content.SharedPreferences
+import android.util.Log
+import android.webkit.JavascriptInterface
+import android.widget.Toast
+import org.json.JSONException
+import org.json.JSONObject
 
-public class WebAppInterface {
-    private final Context context;
-    private final SharedPreferences sharedPreferences;
+class WebAppInterface(private val context: Context) {
+    private val sharedPreferences: SharedPreferences =
+        context.getSharedPreferences(&quot;MYPREF&quot;, Context.MODE_PRIVATE)
 
-    public WebAppInterface(Context context) {
-        this.context = context;
-        this.sharedPreferences = context.getSharedPreferences(&quot;MYPREF&quot;, Context.MODE_PRIVATE);
+    @JavascriptInterface
+    fun showToast(toast: String) {
+        Toast.makeText(context, toast, Toast.LENGTH_SHORT).show()
     }
 
     @JavascriptInterface
-    public void showToast(String toast) {
-        Toast.makeText(context, toast, Toast.LENGTH_SHORT).show();
-    }
-
-    @JavascriptInterface
-    public void getValueFromWebView(String value) {
+    fun getValueFromWebView(value: String) {
         try {
-            JSONObject jsonObject = new JSONObject(value);
-            String type = jsonObject.optString(&quot;type&quot;);
+            val jsonObject = JSONObject(value)
 
-            switch (type) {
-                case &quot;save&quot;:
-                    String tcString = jsonObject.optString(&quot;tcstring&quot;, &quot;&quot;);
-                    String acString = jsonObject.optString(&quot;acstring&quot;, &quot;&quot;);
-                    String nonTcfData = jsonObject.optString(&quot;nontcfdata&quot;, &quot;&quot;);
-
-                    SharedPreferences.Editor editor = sharedPreferences.edit();
-                    editor.putString(&quot;TC_STRING&quot;, tcString);
-                    editor.putString(&quot;AC_STRING&quot;, acString);
-                    editor.putString(&quot;NON_TCF_DATA&quot;, nonTcfData);
-                    editor.apply();
-                    break;
-
-                case &quot;close&quot;:
-                    Log.d(&quot;WebAppInterface&quot;, &quot;Handling close event&quot;);
-                    break;
-
-                case &quot;load&quot;:
-                    Log.d(&quot;WebAppInterface&quot;, &quot;Handling load event&quot;);
-                    break;
-
-                default:
-                    Log.d(&quot;WebAppInterface&quot;, &quot;Unknown event type: &quot; + type);
-                    break;
+            when (jsonObject.optString(&quot;type&quot;)) {
+                &quot;save&quot; -&gt; {
+                    sharedPreferences.edit()
+                        .putString(&quot;TC_STRING&quot;, jsonObject.optString(&quot;tcstring&quot;, &quot;&quot;))
+                        .putString(&quot;AC_STRING&quot;, jsonObject.optString(&quot;acstring&quot;, &quot;&quot;))
+                        .putString(&quot;NON_TCF_DATA&quot;, jsonObject.optString(&quot;nontcfdata&quot;, &quot;&quot;))
+                        .apply()
+                }
+                &quot;close&quot; -&gt; Log.d(&quot;WebAppInterface&quot;, &quot;Handling close&quot;)
+                &quot;load&quot; -&gt; Log.d(&quot;WebAppInterface&quot;, &quot;Handling load&quot;)
+                else -&gt; Log.d(&quot;WebAppInterface&quot;, &quot;Unknown event type&quot;)
             }
-
-        } catch (JSONException e) {
-            Log.e(&quot;WebAppInterface&quot;, &quot;JSON parse error: &quot; + e.getMessage());
+        } catch (e: JSONException) {
+            Log.e(&quot;WebAppInterface&quot;, &quot;Failed to parse JSON: ${e.message}&quot;)
         }
     }
 
     @JavascriptInterface
-    public String getValueFromStorage() {
-        try {
-            String tcString = sharedPreferences.getString(&quot;TC_STRING&quot;, null);
-            String acString = sharedPreferences.getString(&quot;AC_STRING&quot;, null);
-            String nonTcfData = sharedPreferences.getString(&quot;NON_TCF_DATA&quot;, null);
-
-            JSONObject json = new JSONObject();
-            json.put(&quot;tcstring&quot;, tcString);
-            json.put(&quot;acstring&quot;, acString);
-            json.put(&quot;nontcfdata&quot;, nonTcfData);
-
-            return json.toString();
-        } catch (JSONException e) {
-            Log.e(&quot;WebAppInterface&quot;, &quot;JSON creation error: &quot; + e.getMessage());
-            return &quot;{}&quot;;
+    fun getValueFromStorage(): String {
+        return try {
+            JSONObject()
+                .put(&quot;tcstring&quot;, sharedPreferences.getString(&quot;TC_STRING&quot;, null))
+                .put(&quot;acstring&quot;, sharedPreferences.getString(&quot;AC_STRING&quot;, null))
+                .put(&quot;nontcfdata&quot;, sharedPreferences.getString(&quot;NON_TCF_DATA&quot;, null))
+                .toString()
+        } catch (e: JSONException) {
+            Log.e(&quot;WebAppInterface&quot;, &quot;Failed to create JSON: ${e.message}&quot;)
+            &quot;{}&quot;
         }
     }
 
     @JavascriptInterface
-    public void onButtonClick() {
+    fun onButtonClick() {
         // Optional: handle clicks from CMP if required
     }
 }
 </code></pre>
 <hr />
-<h3 id="mainactivity-setup">MainActivity Setup</h3>
-<pre><code class="language-java">package com.example.gravito_android_webview_sample;
+<h3 id="webviewactivity-setup"><code>WebViewActivity</code> Setup</h3>
+<pre><code class="language-kotlin">package com.example.gravito_android_webview_sample
 
-import android.os.Bundle;
-import android.webkit.WebSettings;
-import android.webkit.WebView;
-import androidx.appcompat.app.AppCompatActivity;
+import android.os.Bundle
+import android.webkit.WebChromeClient
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.Toast
+import androidx.activity.ComponentActivity
 
-public class MainActivity extends AppCompatActivity {
-    private WebView cmpWebView;
+class WebViewActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
 
-    @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        cmpWebView = new WebView(this);
-        setContentView(cmpWebView);
+        val webView = WebView(this)
+        setContentView(webView)
 
-        WebSettings webSettings = cmpWebView.getSettings();
-        webSettings.setJavaScriptEnabled(true);
-
-        // Register JavaScript interface with exact name used in CMP HTML
-        cmpWebView.addJavascriptInterface(new WebAppInterface(this), &quot;AndroidAppWebView&quot;);
-
-        cmpWebView.loadUrl(&quot;https://yourdomain.com/gravito-cmp.html?platform=android&quot;);
-    }
-
-    @Override
-    protected void onDestroy() {
-        if (cmpWebView != null) {
-            cmpWebView.destroy();
+        webView.settings.javaScriptEnabled = true
+        webView.settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+        webView.webViewClient = object : WebViewClient() {
+            override fun onReceivedError(
+                view: WebView?,
+                errorCode: Int,
+                description: String?,
+                failingUrl: String?
+            ) {
+                Toast.makeText(
+                    this@WebViewActivity,
+                    &quot;Failed to load URL: $description&quot;,
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
         }
-        super.onDestroy();
+        webView.webChromeClient = WebChromeClient()
+
+        webView.addJavascriptInterface(
+            WebAppInterface(this),
+            &quot;AndroidInterface&quot;
+        )
+        webView.loadUrl(
+            &quot;https://yourdomain.com/gravito-cmp.html?platform=android&quot;
+        )
     }
 }
 </code></pre>
 <hr />
 <h3 id="opening-preferences-ui-from-native-app">Opening Preferences UI from Native App</h3>
-<pre><code class="language-java">cmpWebView.evaluateJavascript(&quot;window.gravito.cmp.openPreferences();&quot;, null);
+<pre><code class="language-kotlin">webView.evaluateJavascript(&quot;window.gravito.cmp.openPreferences();&quot;, null)
 </code></pre>
 <hr />
 <h3 id="consent-storage_3">Consent Storage</h3>
@@ -738,7 +732,7 @@ public class MainActivity extends AppCompatActivity {
 <h3 id="summary">Summary</h3>
 <ul>
 <li>Use <code>WebView</code> to load Gravito CMP with <code>?platform=android</code>.</li>
-<li>Register JavaScript adapter named <code>AndroidAppWebView</code> (case-sensitive).</li>
+<li>Register JavaScript adapter named <code>AndroidInterface</code> (case-sensitive).</li>
 <li>Use <code>WebAppInterface</code> class to handle consent events (<code>save</code>, <code>load</code>, <code>close</code>).</li>
 <li>Persist consent data using <code>SharedPreferences</code>.</li>
 <li>Use <code>evaluateJavascript</code> to send commands from app to WebView (e.g., open preferences screen).</li>

@@ -220,6 +220,11 @@
 <td>Audit up to 5 domains you choose: stats, the live site, the config it loads and the cookie report, in one ranked list. Run it any time, or schedule it weekly in your own assistant</td>
 <td>"Run a Gravito audit on my busiest domains"</td>
 </tr>
+<tr>
+<td>Partners</td>
+<td>If you look after several Gravito customers, work on one customer at a time and switch between them by name</td>
+<td>"List my Gravito customers", then "Show consent stats for Acme for last month"</td>
+</tr>
 </tbody>
 </table>
 <hr />
@@ -228,7 +233,7 @@
 <li>Publish, restore or delete a configuration</li>
 <li>Change anything on a live website</li>
 <li>Read individual visitors' consent records</li>
-<li>Reach another customer's account</li>
+<li>Reach a customer account your login doesn't already have in the Gravito portal</li>
 <li>Give legal advice or decide whether a setup is compliant</li>
 </ul>
 <p>The connector reports how your setup is configured. It doesn't judge whether a setting is right, because that can depend on your own decisions. Different Google Consent Mode mappings can be valid, for example. Your assistant writes its own answers, so check anything important, and contact us if you're unsure:</p>
@@ -244,7 +249,8 @@
 <li>Your website's domains added in the Gravito portal. Site checks, cookie reports and statistics work only on your registered domains and their subdomains.</li>
 <li>An AI assistant that supports remote MCP servers with OAuth sign-in.</li>
 </ul>
-<p>Each login gives access to one Gravito customer account. Partner accounts with several customers aren't supported yet.</p>
+<p>A login with one Gravito customer account works on that account, and you don't need to name it.</p>
+<p><strong>Partner logins.</strong> If your login looks after several customers, the sign-in page lists them after the PIN, before you connect. Your assistant then works on one customer at a time: name the customer, by its name or one of its domains, and every answer starts with the customer it's about, for example "Customer: Acme." It can use only the customers and domains your login has in the Gravito portal. If a customer is removed from your login, the connector stops reaching it within an hour.</p>
 <hr />
 <h2 id="connect">Connect</h2>
 <p>Use the address <code>https://mcp.gravito.fi/mcp</code>. The sign-in page shows which app is connecting, and what it will be able to do.</p>
@@ -258,6 +264,10 @@
 </li>
 <li>
 <p>Enter the PIN we email you and select <strong>Connect</strong>.</p>
+</li>
+<li>
+<p>If your login looks after several customers, Gravito shows the customers the connection will reach. Select <strong>Connect</strong>.</p>
+<p><img alt="Gravito's partner sign-in page" src="../../img/mcpconnector/partner-signin.png" /></p>
 </li>
 </ol>
 <p>On Team and Enterprise plans, an organisation Owner may need to add the connector first.</p>
@@ -279,6 +289,10 @@
 <li>
 <p>Enter the PIN we email you and select <strong>Connect</strong>.</p>
 <p><img alt="Entering the PIN" src="../../img/mcpconnector/chatgpt-pin.png" /></p>
+</li>
+<li>
+<p>If your login looks after several customers, Gravito shows the customers the connection will reach. Select <strong>Connect</strong>.</p>
+<p><img alt="Gravito's partner sign-in page" src="../../img/mcpconnector/partner-signin.png" /></p>
 </li>
 </ol>
 <h3 id="other-assistants">Other assistants</h3>
@@ -303,6 +317,11 @@
 </tr>
 </thead>
 <tbody>
+<tr>
+<td><code>list_customers</code></td>
+<td>Lists the customers your login can use, with their domains for partner logins</td>
+<td>Read</td>
+</tr>
 <tr>
 <td><code>list_cmp_configs</code></td>
 <td>Lists your configurations and their kind</td>
@@ -380,17 +399,18 @@
 </tr>
 </tbody>
 </table>
+<p>Partner logins name a customer in each request. Your assistant does this for you when you say which customer you mean.</p>
 <p>Tools that change a draft or save one to your account are marked for confirmation, so assistants that support this ask you first. Claude does.</p>
 <hr />
 <h2 id="security-and-data">Security and data</h2>
 <ul>
 <li><strong>Sign-in:</strong> OAuth with your Gravito email and a PIN. You never give your assistant a password or API key.</li>
-<li><strong>Access:</strong> your assistant only sees the Gravito account you signed in with. You can disconnect it at any time.</li>
+<li><strong>Access:</strong> your assistant only sees the Gravito customer accounts your login has in the portal: one for most logins, several for partners. Partners work on one customer per request, and the list is checked again at least every hour. You can disconnect at any time.</li>
 <li><strong>Permissions:</strong> the connector has two permissions, <code>cmp:read</code> and <code>cmp:draft</code>. Most assistants ask for both. An app that asks only for <code>cmp:read</code> can read but can't create or save drafts.</li>
 <li><strong>Statistics:</strong> consent statistics are totals per domain, not individual visitors.</li>
 <li><strong>Drafts:</strong> a draft stays with the connector for 30 days after its last change, unless you save it to Gravito.</li>
 <li><strong>Preview links:</strong> anyone who has a preview link can open it until the draft expires, so share it with care. Previews aren't indexed by search engines, and clicks on them aren't counted in your statistics.</li>
-<li><strong>Logs:</strong> Gravito keeps a 90-day log of which tools are used: your email address, the app you connected, the time and whether it worked. It doesn't include what the tools returned, and we don't store your conversations.</li>
+<li><strong>Logs:</strong> Gravito keeps a 90-day log of which tools are used: your email address, the app you connected, the customer it worked on, the time and whether it worked. It doesn't include what the tools returned, and we don't store your conversations.</li>
 </ul>
 <p>When you connect, what the tools return goes to your assistant, and its provider's terms cover your use of it. Read our <a href="https://www.gravito.net/privacy-notice/">privacy notice</a> for how Gravito handles data.</p>
 <hr />
@@ -412,8 +432,16 @@
 <td>Check your spam folder, and that you used your Gravito account email.</td>
 </tr>
 <tr>
-<td>"Partner accounts not supported yet"</td>
-<td>Your login is linked to several customers, which isn't supported yet. Contact support.</td>
+<td>"This login reaches N customers, so name one"</td>
+<td>You're signed in with a partner login. Say which customer you mean, by name or one of its domains, or ask your assistant to list your customers.</td>
+</tr>
+<tr>
+<td>"Isn't a customer this login can use"</td>
+<td>That customer isn't on your login. Check the name with "List my Gravito customers", or ask the customer to give your login access in the portal.</td>
+</tr>
+<tr>
+<td>"More than one customer is called …"</td>
+<td>Two of your customers share a name. Name the one you mean by one of its domains instead.</td>
 </tr>
 <tr>
 <td>"Isn't registered in your Gravito account"</td>

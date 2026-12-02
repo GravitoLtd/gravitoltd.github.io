@@ -195,7 +195,7 @@
 <img alt="" src="../img/website_connection.png" /></p>
 <h3 id="web-deployment-script">Web Deployment Script</h3>
 <p>You can copy the <strong>Web Deployment Script</strong> and paste it into your website's HTML to load Gravito CMP. The script is a one-line snippet that loads the CMP asynchronously.</p>
-<p><strong>For a website</strong>: Paste the one-line script at the very top of the <code>&lt;body&gt;</code> section so it loads before other scripts.</p>
+<p><strong>For a website</strong>: Paste the one-line script as close to the top of the <code>&lt;head&gt;</code> section of your HTML as possible. This ensures that the CMP loads before any other scripts that may require consent.</p>
 <h3 id="webview-source-url">WebView source URL</h3>
 <p>Copy the <strong>WebView source URL</strong> and use it as the source URL when loading Gravito CMP in your mobile application's WebView.</p>
 <p>For platform-specific WebView setup, including the required <code>platform</code> query parameter and message handling, see the <a href="../Components/TCFCMP/webview_cmp_for_apps/">WebView-based CMP Integration Guide</a>.</p>
