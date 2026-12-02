@@ -12,7 +12,13 @@ Here you can find more about the general product updates
 
 ## Product Release notes :
 
-## Release notes: Sprint 85 - 29/09/2026 <mark>New</mark>
+## Release notes: Gravito MCP Connector 2.0.0 - 02/12/2026 <mark>New</mark>
+
+- Partner logins: one connection for all the customers you look after. Your assistant works on one customer at a time, and every answer starts with the customer it's about, for example "Customer: Acme." See [Gravito MCP Connector](../Other_Features/Gravito_MCP_Connector.md).
+- If your login has one customer, nothing else changes.
+- In ChatGPT, refresh the app in ChatGPT's settings to get the new `list_customers` tool.
+
+## Release notes: Sprint 85 - 29/09/2026
 
 - Changed Gravito CMP configurator's deployment strategy to use a single deployment script for all CMP frameworks. This simplifies the deployment process and reduces the risk of errors during integration.
 - Introduced new features like Republish, version control, and rollback in the CMP configurator. These features allow users to manage their configurations more effectively and ensure that they can revert to previous versions if needed.
